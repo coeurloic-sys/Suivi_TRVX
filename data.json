@@ -4,5 +4,21 @@
     "Bruno",
     "Ronan"
   ],
-  "interventions": []
+  "interventions": [
+    {
+      "id": 1798102862734,
+      "date": "2026-12-24",
+      "collaborateur": "Loïc",
+      "dossier": "ETINA001P124A",
+      "client": "EDP",
+      "affaire": "Levé topographique",
+      "statut": "À faire",
+      "debut": "09:00",
+      "fin": "12:00",
+      "terrain": 0,
+      "bureau": 120,
+      "deplacement": 60,
+      "observations": "meguen"
+    }
+  ]
 }
