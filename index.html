@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Suivi de travaux - Topographie</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts : Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            slatepro: {
+              800: '#1e293b',
+              900: '#0f172a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Styles complémentaires discrets pour les barres de défilement et l'impression */
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .tab-btn.active {
+      background-color: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border-bottom: 2px solid #818cf8;
+    }
+    .table-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+    .table-scroll::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 9999px; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- ===================== BARRE DE NAVIGATION SUPÉRIEURE ===================== -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-3">
+        <!-- Logo & Titre -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-inner shrink-0">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18m0-18l5 5m-5-5L7 8m-4 13h18M5 21l7-10 7 10" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg font-bold tracking-tight leading-tight">Suivi de travaux — Topographie</h1>
+            <p class="text-xs text-slate-400">Pilotage du service, temps en HH:mm &amp; multi-collaborateurs</p>
+          </div>
+        </div>
+
+        <!-- Sélecteur global Collaborateur / Service -->
+        <div class="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2">
+          <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <label for="global-scope-select" class="text-xs font-medium text-slate-300 whitespace-nowrap">Périmètre :</label>
+          <select id="global-scope-select" class="bg-slate-900 text-white text-sm font-semibold rounded-lg border border-slate-700 px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <!-- Options générées dynamiquement -->
+          </select>
+        </div>
+      </div>
+
+      <!-- Onglets de navigation -->
+      <nav class="flex gap-1 overflow-x-auto -mb-px" aria-label="Onglets principaux">
+        <button data-tab="dashboard" class="tab-btn active px-4 py-2.5 text-sm font-medium text-slate-300 hover:text-white rounded-t-lg transition whitespace-nowrap flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h7" /></svg>
+          Tableau de bord
+        </button>
+        <button data-tab="entries" class="tab-btn px-4 py-2.5 text-sm font-medium text-slate-300 hover:text-white rounded-t-lg transition whitespace-nowrap flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+          Saisie des levés
+        </button>
+        <button data-tab="settings" class="tab-btn px-4 py-2.5 text-sm font-medium text-slate-300 hover:text-white rounded-t-lg transition whitespace-nowrap flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+          Paramètres &amp; GitHub
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ===================== ZONE DE NOTIFICATION (TOAST) ===================== -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================== CONTENU PRINCIPAL ===================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ==================== ONGLET 1 : TABLEAU DE BORD ==================== -->
+    <section id="tab-dashboard" class="space-y-6 fade-in">
+      <!-- En-tête contextuel -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 id="dashboard-title" class="text-xl font-bold text-slate-900">Tableau de bord — Service (Vue générale)</h2>
+          <p id="dashboard-subtitle" class="text-sm text-slate-500">Toutes les durées sont exprimées au format HH:mm (ou HHH:mm au-delà de 24h).</p>
+        </div>
+        <button id="btn-quick-add" class="inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-xl shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+          Nouvelle saisie
+        </button>
+      </div>
+
+      <!-- 6 Cartes KPI -->
+      <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4" id="kpi-grid">
+        <!-- Généré dynamiquement -->
+      </div>
+
+      <!-- Graphique + Synthèse par Statut -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Graphique Chart.js -->
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-700">Répartition du temps total par affaire</h3>
+            <span class="text-xs font-medium text-slate-400">Unité : heures (affichage HH:mm)</span>
+          </div>
+          <div class="relative h-72 w-full">
+            <canvas id="affairsChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Synthèse par Statut -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-700 mb-4">Synthèse par statut</h3>
+          <div class="overflow-x-auto table-scroll flex-1">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2.5 font-semibold">Statut</th>
+                  <th class="px-3 py-2.5 font-semibold text-right">Nb</th>
+                  <th class="px-3 py-2.5 font-semibold text-right">Temps total</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-status-summary" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Synthèse par Collaborateur (Visible uniquement en vue Service) -->
+      <div id="collab-summary-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-800">Synthèse par collaborateur</h3>
+          <span class="text-xs font-medium text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full">Vue générale du service</span>
+        </div>
+        <div class="overflow-x-auto table-scroll">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3 font-semibold">Collaborateur</th>
+                <th class="px-4 py-3 font-semibold text-right">Nb d'interv.</th>
+                <th class="px-4 py-3 font-semibold text-right">Temps terrain</th>
+                <th class="px-4 py-3 font-semibold text-right">Bureau / DAO</th>
+                <th class="px-4 py-3 font-semibold text-right">Déplacement</th>
+                <th class="px-4 py-3 font-semibold text-right">Temps total</th>
+                <th class="px-4 py-3 font-semibold text-right">Part (%)</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-collab-summary" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SYNTHÈSE 1 : LEVÉS TOPOGRAPHIQUES -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 bg-indigo-50/60 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-indigo-950">Synthèse — Levés topographiques</h3>
+          <span class="text-xs font-medium text-indigo-700">11 catégories techniques</span>
+        </div>
+        <div class="overflow-x-auto table-scroll">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3 font-semibold">Affaires</th>
+                <th class="px-4 py-3 font-semibold text-right">Nb d'interv.</th>
+                <th class="px-4 py-3 font-semibold text-right">Temps terrain</th>
+                <th class="px-4 py-3 font-semibold text-right">Bureau / DAO</th>
+                <th class="px-4 py-3 font-semibold text-right">Déplacement</th>
+                <th class="px-4 py-3 font-semibold text-right">Temps total</th>
+                <th class="px-4 py-3 font-semibold text-right">Temps moyen</th>
+                <th class="px-4 py-3 font-semibold text-right">Part (%)</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-topo-summary" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SYNTHÈSE 2 : AFFAIRES GÉNÉRALES -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 bg-slate-100/80 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-800">Synthèse — Affaires générales</h3>
+          <span class="text-xs font-medium text-slate-600">Entretien matériel, Administratif, DT/DICT</span>
+        </div>
+        <div class="overflow-x-auto table-scroll">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3 font-semibold">Affaires</th>
+                <th class="px-4 py-3 font-semibold text-right">Nb d'interv.</th>
+                <th class="px-4 py-3 font-semibold text-right">Temps terrain</th>
+                <th class="px-4 py-3 font-semibold text-right">Bureau / DAO</th>
+                <th class="px-4 py-3 font-semibold text-right">Déplacement</th>
+                <th class="px-4 py-3 font-semibold text-right">Temps total</th>
+                <th class="px-4 py-3 font-semibold text-right">Temps moyen</th>
+                <th class="px-4 py-3 font-semibold text-right">Part (%)</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-general-summary" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SYNTHÈSE 3 : NUMÉROS DE DOSSIER -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-800">Synthèse par numéro de dossier</h3>
+          <span class="text-xs font-medium text-slate-500">Regroupement automatique des chantiers saisis</span>
+        </div>
+        <div class="overflow-x-auto table-scroll">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3 font-semibold">N° Dossier / Chantier</th>
+                <th class="px-4 py-3 font-semibold text-right">Nb d'interv.</th>
+                <th class="px-4 py-3 font-semibold text-right">Temps terrain</th>
+                <th class="px-4 py-3 font-semibold text-right">Bureau / DAO</th>
+                <th class="px-4 py-3 font-semibold text-right">Déplacement</th>
+                <th class="px-4 py-3 font-semibold text-right">Temps total</th>
+                <th class="px-4 py-3 font-semibold text-right">Part (%)</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-dossier-summary" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ONGLET 2 : SAISIE DES LEVÉS ==================== -->
+    <section id="tab-entries" class="hidden space-y-6 fade-in">
+      <!-- Formulaire d'ajout / édition -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <div class="flex items-center justify-between mb-5">
+          <div>
+            <h2 id="form-title" class="text-lg font-bold text-slate-900">Ajouter une intervention</h2>
+            <p class="text-xs text-slate-500">Créneaux horaires prédéfinis de 07:30 à 18:00 par quart d'heure.</p>
+          </div>
+          <button type="button" id="btn-cancel-edit" class="hidden text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition">
+            Annuler la modification
+          </button>
+        </div>
+
+        <form id="entry-form" class="space-y-4">
+          <input type="hidden" id="entry-id" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Collaborateur -->
+            <div>
+              <label for="f-collab" class="block text-xs font-semibold text-slate-600 mb-1">Collaborateur *</label>
+              <select id="f-collab" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+            </div>
+            <!-- Date -->
+            <div>
+              <label for="f-date" class="block text-xs font-semibold text-slate-600 mb-1">Date *</label>
+              <input type="date" id="f-date" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <!-- N° Dossier -->
+            <div>
+              <label for="f-dossier" class="block text-xs font-semibold text-slate-600 mb-1">N° Dossier / Chantier *</label>
+              <input type="text" id="f-dossier" required placeholder="Ex: 2026-042" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <!-- Client / Commune -->
+            <div>
+              <label for="f-client" class="block text-xs font-semibold text-slate-600 mb-1">Client / Commune</label>
+              <input type="text" id="f-client" placeholder="Ex: Mairie de Brest" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <!-- Affaires -->
+            <div class="lg:col-span-2">
+              <label for="f-affair" class="block text-xs font-semibold text-slate-600 mb-1">Affaires *</label>
+              <select id="f-affair" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+            </div>
+            <!-- Statut -->
+            <div>
+              <label for="f-status" class="block text-xs font-semibold text-slate-600 mb-1">Statut *</label>
+              <select id="f-status" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+            </div>
+            <!-- Heure de début -->
+            <div>
+              <label for="f-start" class="block text-xs font-semibold text-slate-600 mb-1">Heure début *</label>
+              <select id="f-start" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+            </div>
+            <!-- Heure de fin -->
+            <div>
+              <label for="f-end" class="block text-xs font-semibold text-slate-600 mb-1">Heure fin *</label>
+              <select id="f-end" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <!-- Durée plage -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Durée plage (auto)</label>
+              <div id="calc-plage" class="text-base font-bold text-slate-700 py-1.5 px-3 bg-slate-200/70 rounded-lg text-center tabular-nums">00:00</div>
+            </div>
+            <!-- Temps terrain -->
+            <div>
+              <label for="f-terrain" class="block text-xs font-semibold text-slate-600 mb-1">Terrain (HH:mm)</label>
+              <select id="f-terrain" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 tabular-nums"></select>
+            </div>
+            <!-- Temps bureau / DAO -->
+            <div>
+              <label for="f-bureau" class="block text-xs font-semibold text-slate-600 mb-1">Bureau / DAO (HH:mm)</label>
+              <select id="f-bureau" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 tabular-nums"></select>
+            </div>
+            <!-- Déplacement véhicule -->
+            <div>
+              <label for="f-depl" class="block text-xs font-semibold text-slate-600 mb-1">Déplacement (HH:mm)</label>
+              <select id="f-depl" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 tabular-nums"></select>
+            </div>
+            <!-- Temps total -->
+            <div class="col-span-2 sm:col-span-1">
+              <label class="block text-xs font-semibold text-indigo-700 mb-1">Temps total (auto)</label>
+              <div id="calc-total" class="text-base font-bold text-indigo-700 py-1.5 px-3 bg-indigo-100 rounded-lg text-center tabular-nums">00:00</div>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-4 items-stretch sm:items-end">
+            <div class="flex-1">
+              <label for="f-obs" class="block text-xs font-semibold text-slate-600 mb-1">Observations</label>
+              <input type="text" id="f-obs" placeholder="Matériel utilisé, remarques terrain, suite à donner..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <button type="submit" id="btn-submit-entry" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm px-6 py-2.5 rounded-xl shadow-sm transition whitespace-nowrap">
+              Enregistrer l'intervention
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Liste des saisies -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-800">Historique des saisies</h3>
+          <span id="entries-count-badge" class="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">0 saisie</span>
+        </div>
+        <div class="overflow-x-auto table-scroll">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3 font-semibold">Date</th>
+                <th class="px-4 py-3 font-semibold">Collaborateur</th>
+                <th class="px-4 py-3 font-semibold">N° Dossier</th>
+                <th class="px-4 py-3 font-semibold">Affaires</th>
+                <th class="px-4 py-3 font-semibold">Statut</th>
+                <th class="px-4 py-3 font-semibold">Plage</th>
+                <th class="px-4 py-3 font-semibold text-right">Terrain</th>
+                <th class="px-4 py-3 font-semibold text-right">Bureau</th>
+                <th class="px-4 py-3 font-semibold text-right">Dépl.</th>
+                <th class="px-4 py-3 font-semibold text-right">Total</th>
+                <th class="px-4 py-3 font-semibold text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-entries" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ONGLET 3 : PARAMÈTRES & GITHUB ==================== -->
+    <section id="tab-settings" class="hidden space-y-6 fade-in">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Gestion des collaborateurs -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+          <h2 class="text-lg font-bold text-slate-900 mb-1">Gestion des collaborateurs</h2>
+          <p class="text-xs text-slate-500 mb-4">Chaque collaborateur dispose de son propre tableau de bord et alimente la vue générale du service.</p>
+
+          <form id="collab-form" class="flex gap-2 mb-4">
+            <input type="text" id="new-collab-name" required placeholder="Nom Prénom (ex: Sophie Durand)" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-4 py-2 rounded-xl transition">Ajouter</button>
+          </form>
+
+          <ul id="settings-collab-list" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden"></ul>
+        </div>
+
+        <!-- Sauvegarde, Export & Synchronisation GitHub -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 mb-1">Sauvegarde &amp; Synchronisation GitHub</h2>
+            <p class="text-xs text-slate-500 mb-4">
+              Les données sont enregistrées localement dans votre navigateur (<code>localStorage</code>). Exportez un fichier JSON pour le versionner dans votre dépôt GitHub et le partager entre collaborateurs.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+              <button id="btn-export-json" class="flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                Exporter JSON (GitHub)
+              </button>
+              <label class="flex items-center justify-center gap-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-sm font-semibold px-4 py-2.5 rounded-xl cursor-pointer transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+                Importer JSON
+                <input type="file" id="input-import-json" accept="application/json" class="hidden" />
+              </label>
+              <button id="btn-export-csv" class="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                Exporter CSV (Excel)
+              </button>
+              <button id="btn-reset-demo" class="flex items-center justify-center gap-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-sm font-semibold px-4 py-2.5 rounded-xl transition">
+                Réinitialiser les exemples
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-600">
+            <p class="font-semibold text-slate-800 mb-1">Mise en ligne sur GitHub Pages :</p>
+            <ol class="list-decimal list-inside space-y-1">
+              <li>Créez un dépôt sur GitHub et déposez ce fichier nommé <code>index.html</code>.</li>
+              <li>Dans <strong>Settings → Pages</strong>, sélectionnez la branche <code>main</code>.</li>
+              <li>Partagez l'URL obtenue avec votre équipe.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+
+      <!-- Référentiels en lecture seule -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-4">Listes de référence du service</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
+          <div>
+            <h3 class="font-bold text-indigo-900 mb-2">Levés topographiques (11)</h3>
+            <ul id="ref-topo-list" class="space-y-1 text-slate-600 list-disc list-inside"></ul>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-800 mb-2">Affaires générales (3)</h3>
+            <ul id="ref-general-list" class="space-y-1 text-slate-600 list-disc list-inside"></ul>
+            <h3 class="font-bold text-slate-800 mt-4 mb-2">Statuts (4)</h3>
+            <ul id="ref-status-list" class="space-y-1 text-slate-600 list-disc list-inside"></ul>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-800 mb-2">Horaires prédéfinis (07:30 → 18:00)</h3>
+            <p class="text-xs text-slate-500 mb-2">Créneaux par quart d'heure (43 valeurs au format HH:mm).</p>
+            <div id="ref-slots-list" class="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-200"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== PIED DE PAGE ===================== -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+      <span>Suivi de travaux — Topographie &bull; Application autonome prête pour GitHub Pages</span>
+      <span>Format horaire unifié : <strong>HH:mm</strong></span>
+    </div>
+  </footer>
+
+  <!-- ===================== MODALE DE CONFIRMATION PERSONNALISÉE ===================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900">Confirmation</h3>
+      <p id="confirm-message" class="text-sm text-slate-600"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="confirm-cancel" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl">Annuler</button>
+        <button id="confirm-ok" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl">Confirmer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== LOGIQUE JAVASCRIPT ===================== -->
+  <script>
+    /*************************************************************************
+     * 1. CONSTANTES ET RÉFÉRENTIELS MÉTIER
+     *************************************************************************/
+    const STORAGE_KEY = 'topo_suivi_travaux_v1';
+
+    const TOPO_AFFAIRS = [
+      'Levé topographique',
+      'Implantation',
+      'Bornage',
+      'Récolement',
+      "Levé d'installation",
+      'Levé altimétrique',
+      'Photogrammétrie / Drone',
+      'Enquête terrain',
+      'Bathymétrie',
+      'Formation',
+      'Autre'
+    ];
+
+    const GENERAL_AFFAIRS = [
+      'Entretien matériel',
+      'Administratif',
+      'DT/DICT'
+    ];
+
+    const ALL_AFFAIRS = [...TOPO_AFFAIRS, ...GENERAL_AFFAIRS];
+
+    const STATUSES = ['À faire', 'En cours', 'Terminé', 'En attente'];
+
+    // Génération des 43 créneaux de 07:30 à 18:00 par quart d'heure
+    function generateTimeSlots() {
+      const slots = [];
+      for (let m = 7 * 60 + 30; m <= 18 * 60; m += 15) {
+        slots.push(minutesToHHmm(m));
+      }
+      return slots;
+    }
+
+    // Génération des choix de durée (00:00 à 12:00 par quart d'heure)
+    function generateDurationOptions() {
+      const opts = [];
+      for (let m = 0; m <= 12 * 60; m += 15) {
+        opts.push(minutesToHHmm(m));
+      }
+      return opts;
+    }
+
+    const TIME_SLOTS = generateTimeSlots();
+    const DURATION_OPTIONS = generateDurationOptions();
+
+    // Données de démonstration réalistes
+    const DEFAULT_STATE = {
+      collaborators: ['Alice Martin', 'Lucas Bernard', 'Marc Leroy'],
+      entries: [
+        {
+          id: 'ex-1',
+          collaborator: 'Alice Martin',
+          date: '2026-12-21',
+          dossier: '2026-041',
+          client: 'Mairie de Brest',
+          affair: 'Levé topographique',
+          status: 'Terminé',
+          start: '08:00',
+          end: '16:30',
+          terrain: '05:00',
+          bureau: '02:30',
+          depl: '01:00',
+          obs: 'Levé de voirie secteur Siam, station totale + GNSS.'
+        },
+        {
+          id: 'ex-2',
+          collaborator: 'Lucas Bernard',
+          date: '2026-12-21',
+          dossier: '2026-042',
+          client: 'Brest Métropole',
+          affair: 'Implantation',
+          status: 'En cours',
+          start: '07:30',
+          end: '15:00',
+          terrain: '04:30',
+          bureau: '01:45',
+          depl: '01:15',
+          obs: 'Implantation axes de bordures et regards.'
+        },
+        {
+          id: 'ex-3',
+          collaborator: 'Marc Leroy',
+          date: '2026-12-22',
+          dossier: '2026-043',
+          client: 'Port de Commerce',
+          affair: 'Bathymétrie',
+          status: 'Terminé',
+          start: '08:30',
+          end: '17:00',
+          terrain: '04:00',
+          bureau: '03:15',
+          depl: '01:15',
+          obs: 'Sondage bassin sud par marée haute.'
+        },
+        {
+          id: 'ex-4',
+          collaborator: 'Alice Martin',
+          date: '2026-12-22',
+          dossier: 'INTERNE-01',
+          client: 'Service Topographie',
+          affair: 'DT/DICT',
+          status: 'En attente',
+          start: '09:00',
+          end: '12:00',
+          terrain: '00:00',
+          bureau: '03:00',
+          depl: '00:00',
+          obs: 'Déclarations en ligne pour 4 chantiers Q1.'
+        },
+        {
+          id: 'ex-5',
+          collaborator: 'Lucas Bernard',
+          date: '2026-12-23',
+          dossier: 'INTERNE-02',
+          client: 'Atelier matériel',
+          affair: 'Entretien matériel',
+          status: 'Terminé',
+          start: '13:30',
+          end: '16:30',
+          terrain: '01:00',
+          bureau: '02:00',
+          depl: '00:00',
+          obs: 'Vérification trépieds, batteries et mise à jour GNSS.'
+        },
+        {
+          id: 'ex-6',
+          collaborator: 'Marc Leroy',
+          date: '2026-12-23',
+          dossier: '2026-041',
+          client: 'Mairie de Brest',
+          affair: 'Levé altimétrique',
+          status: 'À faire',
+          start: '08:00',
+          end: '11:30',
+          terrain: '02:15',
+          bureau: '00:45',
+          depl: '00:30',
+          obs: 'Nivellement de précision complémentaire.'
+        }
+      ]
+    };
+
+    let state = loadState();
+    let currentScope = 'SERVICE'; // 'SERVICE' ou nom du collaborateur
+    let affairsChartInstance = null;
+
+    /*************************************************************************
+     * 2. UTILITAIRES TEMPS (HH:mm / HHH:mm) & STOCKAGE
+     *************************************************************************/
+    function HHmmToMinutes(str) {
+      if (!str || typeof str !== 'string') return 0;
+      const parts = str.split(':');
+      if (parts.length !== 2) return 0;
+      const h = parseInt(parts[0], 10) || 0;
+      const m = parseInt(parts[1], 10) || 0;
+      return h * 60 + m;
+    }
+
+    function minutesToHHmm(totalMinutes) {
+      const m = Math.max(0, Math.round(totalMinutes || 0));
+      const hours = Math.floor(m / 60);
+      const mins = m % 60;
+      return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+    }
+
+    function entryTotalMinutes(e) {
+      return HHmmToMinutes(e.terrain) + HHmmToMinutes(e.bureau) + HHmmToMinutes(e.depl);
+    }
+
+    function entryPlageMinutes(e) {
+      return Math.max(0, HHmmToMinutes(e.end) - HHmmToMinutes(e.start));
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.collaborators) && Array.isArray(parsed.entries)) {
+          return parsed;
+        }
+      } catch (err) {
+        console.error('Erreur chargement localStorage :', err);
+      }
+      return structuredClone(DEFAULT_STATE);
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.error('Erreur sauvegarde localStorage :', err);
+      }
+    }
+
+    function getFilteredEntries() {
+      if (currentScope === 'SERVICE') return state.entries;
+      return state.entries.filter(e => e.collaborator === currentScope);
+    }
+
+    function statusBadgeHTML(status) {
+      const styles = {
+        'À faire': 'bg-amber-50 text-amber-700 border-amber-200',
+        'En cours': 'bg-blue-50 text-blue-700 border-blue-200',
+        'Terminé': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        'En attente': 'bg-slate-100 text-slate-700 border-slate-300'
+      };
+      const cls = styles[status] || styles['En attente'];
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${cls}">${status}</span>`;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const color = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : 'bg-slate-900 text-white border border-slate-700';
+      el.className = `${color} px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium pointer-events-auto fade-in`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function askConfirm(title, message) {
+      return new Promise(resolve => {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        modal.classList.remove('hidden');
+
+        const cleanup = (res) => {
+          modal.classList.add('hidden');
+          document.getElementById('confirm-ok').onclick = null;
+          document.getElementById('confirm-cancel').onclick = null;
+          resolve(res);
+        };
+        document.getElementById('confirm-ok').onclick = () => cleanup(true);
+        document.getElementById('confirm-cancel').onclick = () => cleanup(false);
+      });
+    }
+
+    /*************************************************************************
+     * 3. INITIALISATION DES MENUS DÉROULANTS & RÉFÉRENTIELS
+     *************************************************************************/
+    function populateStaticSelects() {
+      // Affaires groupées dans le formulaire
+      const affairSelect = document.getElementById('f-affair');
+      affairSelect.innerHTML = `
+        <optgroup label="Levés topographiques">
+          ${TOPO_AFFAIRS.map(a => `<option value="${a}">${a}</option>`).join('')}
+        </optgroup>
+        <optgroup label="Affaires générales">
+          ${GENERAL_AFFAIRS.map(a => `<option value="${a}">${a}</option>`).join('')}
+        </optgroup>
+      `;
+
+      // Statuts
+      const statusSelect = document.getElementById('f-status');
+      statusSelect.innerHTML = STATUSES.map(s => `<option value="${s}">${s}</option>`).join('');
+
+      // Créneaux 07:30 -> 18:00
+      const startSel = document.getElementById('f-start');
+      const endSel = document.getElementById('f-end');
+      startSel.innerHTML = TIME_SLOTS.map(t => `<option value="${t}">${t}</option>`).join('');
+      endSel.innerHTML = TIME_SLOTS.map(t => `<option value="${t}">${t}</option>`).join('');
+      startSel.value = '08:00';
+      endSel.value = '12:00';
+
+      // Durées terrain / bureau / déplacement
+      const durHTML = DURATION_OPTIONS.map(t => `<option value="${t}">${t}</option>`).join('');
+      document.getElementById('f-terrain').innerHTML = durHTML;
+      document.getElementById('f-bureau').innerHTML = durHTML;
+      document.getElementById('f-depl').innerHTML = durHTML;
+      document.getElementById('f-terrain').value = '02:00';
+      document.getElementById('f-bureau').value = '01:00';
+      document.getElementById('f-depl').value = '00:30';
+
+      // Date du jour par défaut
+      document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+
+      // Référentiels dans Paramètres
+      document.getElementById('ref-topo-list').innerHTML = TOPO_AFFAIRS.map(a => `<li>${a}</li>`).join('');
+      document.getElementById('ref-general-list').innerHTML = GENERAL_AFFAIRS.map(a => `<li>${a}</li>`).join('');
+      document.getElementById('ref-status-list').innerHTML = STATUSES.map(s => `<li>${s}</li>`).join('');
+      document.getElementById('ref-slots-list').innerHTML = TIME_SLOTS.map(t => `<span class="text-xs bg-white border border-slate-200 px-2 py-0.5 rounded-md tabular-nums">${t}</span>`).join('');
+    }
+
+    function refreshCollaboratorSelects() {
+      // Vérifier que le scope courant existe toujours
+      if (currentScope !== 'SERVICE' && !state.collaborators.includes(currentScope)) {
+        currentScope = 'SERVICE';
+      }
+
+      const scopeSel = document.getElementById('global-scope-select');
+      scopeSel.innerHTML = `<option value="SERVICE">Service (Vue générale)</option>` +
+        state.collaborators.map(c => `<option value="${c}">${c}</option>`).join('');
+      scopeSel.value = currentScope;
+
+      const formCollab = document.getElementById('f-collab');
+      const prevVal = formCollab.value;
+      formCollab.innerHTML = state.collaborators.map(c => `<option value="${c}">${c}</option>`).join('');
+      if (currentScope !== 'SERVICE') {
+        formCollab.value = currentScope;
+      } else if (state.collaborators.includes(prevVal)) {
+        formCollab.value = prevVal;
+      }
+    }
+
+    /*************************************************************************
+     * 4. RENDU DU TABLEAU DE BORD
+     *************************************************************************/
+    function renderDashboard() {
+      const entries = getFilteredEntries();
+      const isService = currentScope === 'SERVICE';
+
+      document.getElementById('dashboard-title').textContent = isService
+        ? 'Tableau de bord — Service (Vue générale)'
+        : `Tableau de bord — ${currentScope}`;
+
+      // Calculs globaux
+      const count = entries.length;
+      const sumTerrain = entries.reduce((acc, e) => acc + HHmmToMinutes(e.terrain), 0);
+      const sumBureau = entries.reduce((acc, e) => acc + HHmmToMinutes(e.bureau), 0);
+      const sumDepl = entries.reduce((acc, e) => acc + HHmmToMinutes(e.depl), 0);
+      const sumTotal = sumTerrain + sumBureau + sumDepl;
+      const avgTotal = count > 0 ? sumTotal / count : 0;
+
+      // 6 KPI Cards
+      const kpis = [
+        { label: 'Interventions', value: String(count), sub: 'total saisies', color: 'text-slate-900' },
+        { label: 'Temps terrain', value: minutesToHHmm(sumTerrain), sub: 'HH:mm', color: 'text-emerald-700' },
+        { label: 'Bureau / DAO', value: minutesToHHmm(sumBureau), sub: 'HH:mm', color: 'text-blue-700' },
+        { label: 'Déplacement', value: minutesToHHmm(sumDepl), sub: 'HH:mm', color: 'text-amber-700' },
+        { label: 'Temps global', value: minutesToHHmm(sumTotal), sub: 'HH:mm cumulé', color: 'text-indigo-700' },
+        { label: 'Temps moyen', value: minutesToHHmm(avgTotal), sub: 'par intervention', color: 'text-slate-800' }
+      ];
+
+      document.getElementById('kpi-grid').innerHTML = kpis.map(k => `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">${k.label}</div>
+          <div class="text-2xl font-bold mt-1 tabular-nums ${k.color}">${k.value}</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">${k.sub}</div>
+        </div>
+      `).join('');
+
+      // Synthèse par Statut
+      document.getElementById('tbody-status-summary').innerHTML = STATUSES.map(status => {
+        const subset = entries.filter(e => e.status === status);
+        const tot = subset.reduce((acc, e) => acc + entryTotalMinutes(e), 0);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5">${statusBadgeHTML(status)}</td>
+            <td class="px-3 py-2.5 text-right font-semibold tabular-nums">${subset.length}</td>
+            <td class="px-3 py-2.5 text-right font-semibold tabular-nums text-slate-700">${minutesToHHmm(tot)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Synthèse par Collaborateur (vue Service uniquement)
+      const collabCard = document.getElementById('collab-summary-card');
+      if (isService) {
+        collabCard.classList.remove('hidden');
+        document.getElementById('tbody-collab-summary').innerHTML = state.collaborators.map(name => {
+          const sub = entries.filter(e => e.collaborator === name);
+          const t = sub.reduce((acc, e) => acc + HHmmToMinutes(e.terrain), 0);
+          const b = sub.reduce((acc, e) => acc + HHmmToMinutes(e.bureau), 0);
+          const d = sub.reduce((acc, e) => acc + HHmmToMinutes(e.depl), 0);
+          const tot = t + b + d;
+          const pct = sumTotal > 0 ? ((tot / sumTotal) * 100).toFixed(1) : '0.0';
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-2.5 font-medium text-slate-900">${name}</td>
+              <td class="px-4 py-2.5 text-right tabular-nums">${sub.length}</td>
+              <td class="px-4 py-2.5 text-right tabular-nums">${minutesToHHmm(t)}</td>
+              <td class="px-4 py-2.5 text-right tabular-nums">${minutesToHHmm(b)}</td>
+              <td class="px-4 py-2.5 text-right tabular-nums">${minutesToHHmm(d)}</td>
+              <td class="px-4 py-2.5 text-right font-bold tabular-nums text-indigo-700">${minutesToHHmm(tot)}</td>
+              <td class="px-4 py-2.5 text-right tabular-nums text-slate-500">${pct} %</td>
+            </tr>
+          `;
+        }).join('');
+      } else {
+        collabCard.classList.add('hidden');
+      }
+
+      // Helper de rendu pour les 2 synthèses Affaires (Levés vs Générales)
+      function renderAffairsTable(tbodyId, affairsList, globalTotalMin) {
+        let subCount = 0, subT = 0, subB = 0, subD = 0, subTot = 0;
+        const rows = affairsList.map(affair => {
+          const subset = entries.filter(e => e.affair === affair);
+          const n = subset.length;
+          const t = subset.reduce((a, e) => a + HHmmToMinutes(e.terrain), 0);
+          const b = subset.reduce((a, e) => a + HHmmToMinutes(e.bureau), 0);
+          const d = subset.reduce((a, e) => a + HHmmToMinutes(e.depl), 0);
+          const tot = t + b + d;
+          const avg = n > 0 ? tot / n : 0;
+          const pct = globalTotalMin > 0 ? ((tot / globalTotalMin) * 100).toFixed(1) : '0.0';
+
+          subCount += n; subT += t; subB += b; subD += d; subTot += tot;
+
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-2.5 font-medium text-slate-800">${affair}</td>
+              <td class="px-4 py-2.5 text-right tabular-nums">${n}</td>
+              <td class="px-4 py-2.5 text-right tabular-nums">${minutesToHHmm(t)}</td>
+              <td class="px-4 py-2.5 text-right tabular-nums">${minutesToHHmm(b)}</td>
+              <td class="px-4 py-2.5 text-right tabular-nums">${minutesToHHmm(d)}</td>
+              <td class="px-4 py-2.5 text-right font-semibold tabular-nums">${minutesToHHmm(tot)}</td>
+              <td class="px-4 py-2.5 text-right tabular-nums text-slate-500">${minutesToHHmm(avg)}</td>
+              <td class="px-4 py-2.5 text-right tabular-nums text-slate-500">${pct} %</td>
+            </tr>
+          `;
+        }).join('');
+
+        const subAvg = subCount > 0 ? subTot / subCount : 0;
+        const subPct = globalTotalMin > 0 ? ((subTot / globalTotalMin) * 100).toFixed(1) : '0.0';
+
+        document.getElementById(tbodyId).innerHTML = rows + `
+          <tr class="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-200">
+            <td class="px-4 py-3">Sous-total</td>
+            <td class="px-4 py-3 text-right tabular-nums">${subCount}</td>
+            <td class="px-4 py-3 text-right tabular-nums">${minutesToHHmm(subT)}</td>
+            <td class="px-4 py-3 text-right tabular-nums">${minutesToHHmm(subB)}</td>
+            <td class="px-4 py-3 text-right tabular-nums">${minutesToHHmm(subD)}</td>
+            <td class="px-4 py-3 text-right tabular-nums text-indigo-700">${minutesToHHmm(subTot)}</td>
+            <td class="px-4 py-3 text-right tabular-nums">${minutesToHHmm(subAvg)}</td>
+            <td class="px-4 py-3 text-right tabular-nums">${subPct} %</td>
+          </tr>
+        `;
+      }
+
+      renderAffairsTable('tbody-topo-summary', TOPO_AFFAIRS, sumTotal);
+      renderAffairsTable('tbody-general-summary', GENERAL_AFFAIRS, sumTotal);
+
+      // Synthèse par Numéro de dossier
+      const dossierMap = {};
+      entries.forEach(e => {
+        const key = (e.dossier || 'Sans numéro').trim();
+        if (!dossierMap[key]) dossierMap[key] = { n: 0, t: 0, b: 0, d: 0 };
+        dossierMap[key].n += 1;
+        dossierMap[key].t += HHmmToMinutes(e.terrain);
+        dossierMap[key].b += HHmmToMinutes(e.bureau);
+        dossierMap[key].d += HHmmToMinutes(e.depl);
+      });
+
+      const dossierKeys = Object.keys(dossierMap).sort((a, b) => a.localeCompare(b));
+      let dRows = dossierKeys.map(key => {
+        const v = dossierMap[key];
+        const tot = v.t + v.b + v.d;
+        const pct = sumTotal > 0 ? ((tot / sumTotal) * 100).toFixed(1) : '0.0';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 font-semibold text-slate-800">${key}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums">${v.n}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums">${minutesToHHmm(v.t)}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums">${minutesToHHmm(v.b)}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums">${minutesToHHmm(v.d)}</td>
+            <td class="px-4 py-2.5 text-right font-semibold tabular-nums">${minutesToHHmm(tot)}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums text-slate-500">${pct} %</td>
+          </tr>
+        `;
+      }).join('');
+
+      if (dossierKeys.length === 0) {
+        dRows = `<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Aucune intervention saisie pour ce périmètre.</td></tr>`;
+      } else {
+        dRows += `
+          <tr class="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-200">
+            <td class="px-4 py-3">Total général</td>
+            <td class="px-4 py-3 text-right tabular-nums">${count}</td>
+            <td class="px-4 py-3 text-right tabular-nums">${minutesToHHmm(sumTerrain)}</td>
+            <td class="px-4 py-3 text-right tabular-nums">${minutesToHHmm(sumBureau)}</td>
+            <td class="px-4 py-3 text-right tabular-nums">${minutesToHHmm(sumDepl)}</td>
+            <td class="px-4 py-3 text-right tabular-nums text-indigo-700">${minutesToHHmm(sumTotal)}</td>
+            <td class="px-4 py-3 text-right tabular-nums">100.0 %</td>
+          </tr>
+        `;
+      }
+      document.getElementById('tbody-dossier-summary').innerHTML = dRows;
+
+      // Mise à jour du graphique Chart.js
+      renderChart(entries);
+    }
+
+    function renderChart(entries) {
+      const ctx = document.getElementById('affairsChart').getContext('2d');
+      const labels = ALL_AFFAIRS;
+      const minutesData = labels.map(affair =>
+        entries.filter(e => e.affair === affair).reduce((acc, e) => acc + entryTotalMinutes(e), 0)
+      );
+      const hoursData = minutesData.map(m => Number((m / 60).toFixed(2)));
+      const bgColors = labels.map(a => TOPO_AFFAIRS.includes(a) ? '#4f46e5' : '#64748b');
+
+      if (affairsChartInstance) affairsChartInstance.destroy();
+
+      affairsChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Temps total',
+            data: hoursData,
+            backgroundColor: bgColors,
+            borderRadius: 6,
+            maxBarThickness: 36
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctxItem) => `Temps : ${minutesToHHmm(minutesData[ctxItem.dataIndex])}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { font: { size: 10 }, maxRotation: 35, minRotation: 20 },
+              grid: { display: false }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: {
+                callback: (val) => `${String(Math.floor(val)).padStart(2, '0')}:00`,
+                font: { size: 11 }
+              },
+              grid: { color: '#f1f5f9' }
+            }
+          }
+        }
+      });
+    }
+
+    /*************************************************************************
+     * 5. RENDU DE L'ONGLET SAISIE DES LEVÉS
+     *************************************************************************/
+    function updateFormLiveCalculations() {
+      const startM = HHmmToMinutes(document.getElementById('f-start').value);
+      const endM = HHmmToMinutes(document.getElementById('f-end').value);
+      const plageM = Math.max(0, endM - startM);
+      document.getElementById('calc-plage').textContent = minutesToHHmm(plageM);
+
+      const totM =
+        HHmmToMinutes(document.getElementById('f-terrain').value) +
+        HHmmToMinutes(document.getElementById('f-bureau').value) +
+        HHmmToMinutes(document.getElementById('f-depl').value);
+      document.getElementById('calc-total').textContent = minutesToHHmm(totM);
+    }
+
+    function renderEntriesTable() {
+      const entries = [...getFilteredEntries()].sort((a, b) => b.date.localeCompare(a.date));
+      document.getElementById('entries-count-badge').textContent =
+        `${entries.length} saisie${entries.length > 1 ? 's' : ''}`;
+
+      const tbody = document.getElementById('tbody-entries');
+      if (entries.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="11" class="px-4 py-8 text-center text-slate-400">Aucune intervention enregistrée pour ce périmètre.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = entries.map(e => {
+        const tot = minutesToHHmm(entryTotalMinutes(e));
+        const plage = `${e.start} → ${e.end}`;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 whitespace-nowrap tabular-nums text-slate-600">${e.date}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap font-medium text-slate-900">${e.collaborator}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap font-semibold text-slate-800">${e.dossier}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap text-slate-700">${e.affair}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap">${statusBadgeHTML(e.status)}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap text-xs text-slate-500 tabular-nums">${plage}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums">${e.terrain}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums">${e.bureau}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums">${e.depl}</td>
+            <td class="px-4 py-2.5 text-right font-bold tabular-nums text-indigo-700">${tot}</td>
+            <td class="px-4 py-2.5 text-center whitespace-nowrap">
+              <button onclick="editEntry('${e.id}')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-900 mr-2">Modifier</button>
+              <button onclick="deleteEntry('${e.id}')" class="text-xs font-semibold text-rose-600 hover:text-rose-900">Supprimer</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function resetEntryForm() {
+      document.getElementById('entry-id').value = '';
+      document.getElementById('form-title').textContent = 'Ajouter une intervention';
+      document.getElementById('btn-submit-entry').textContent = "Enregistrer l'intervention";
+      document.getElementById('btn-cancel-edit').classList.add('hidden');
+      document.getElementById('f-dossier').value = '';
+      document.getElementById('f-client').value = '';
+      document.getElementById('f-obs').value = '';
+      document.getElementById('f-start').value = '08:00';
+      document.getElementById('f-end').value = '12:00';
+      document.getElementById('f-terrain').value = '02:00';
+      document.getElementById('f-bureau').value = '01:00';
+      document.getElementById('f-depl').value = '00:30';
+      if (currentScope !== 'SERVICE') {
+        document.getElementById('f-collab').value = currentScope;
+      }
+      updateFormLiveCalculations();
+    }
+
+    window.editEntry = function(id) {
+      const e = state.entries.find(item => item.id === id);
+      if (!e) return;
+      document.getElementById('entry-id').value = e.id;
+      document.getElementById('f-collab').value = e.collaborator;
+      document.getElementById('f-date').value = e.date;
+      document.getElementById('f-dossier').value = e.dossier;
+      document.getElementById('f-client').value = e.client || '';
+      document.getElementById('f-affair').value = e.affair;
+      document.getElementById('f-status').value = e.status;
+      document.getElementById('f-start').value = e.start;
+      document.getElementById('f-end').value = e.end;
+      document.getElementById('f-terrain').value = e.terrain;
+      document.getElementById('f-bureau').value = e.bureau;
+      document.getElementById('f-depl').value = e.depl;
+      document.getElementById('f-obs').value = e.obs || '';
+      document.getElementById('form-title').textContent = `Modifier l'intervention (${e.dossier})`;
+      document.getElementById('btn-submit-entry').textContent = 'Mettre à jour';
+      document.getElementById('btn-cancel-edit').classList.remove('hidden');
+      updateFormLiveCalculations();
+      document.getElementById('entry-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    window.deleteEntry = async function(id) {
+      const ok = await askConfirm('Supprimer cette saisie ?', 'Cette action est définitive pour le tableau de bord local.');
+      if (!ok) return;
+      state.entries = state.entries.filter(item => item.id !== id);
+      saveState();
+      renderAll();
+      showToast('Intervention supprimée.');
+    };
+
+    /*************************************************************************
+     * 6. RENDU DE L'ONGLET PARAMÈTRES & GITHUB
+     *************************************************************************/
+    function renderSettings() {
+      const ul = document.getElementById('settings-collab-list');
+      ul.innerHTML = state.collaborators.map(name => {
+        const count = state.entries.filter(e => e.collaborator === name).length;
+        return `
+          <li class="flex items-center justify-between px-4 py-2.5 bg-white hover:bg-slate-50">
+            <div>
+              <span class="font-medium text-sm text-slate-900">${name}</span>
+              <span class="ml-2 text-xs text-slate-400">(${count} saisie${count > 1 ? 's' : ''})</span>
+            </div>
+            <button onclick="removeCollaborator('${name.replace(/'/g, "\\'")}')" class="text-xs font-semibold text-rose-600 hover:text-rose-800 px-2 py-1 rounded-lg hover:bg-rose-50 transition">
+              Supprimer
+            </button>
+          </li>
+        `;
+      }).join('');
+    }
+
+    window.removeCollaborator = async function(name) {
+      if (state.collaborators.length <= 1) {
+        showToast('Impossible de supprimer le dernier collaborateur.', 'error');
+        return;
+      }
+      const ok = await askConfirm(
+        `Supprimer ${name} ?`,
+        "Le collaborateur sera retiré de la liste. Ses saisies existantes seront conservées dans l'historique général."
+      );
+      if (!ok) return;
+      state.collaborators = state.collaborators.filter(c => c !== name);
+      saveState();
+      refreshCollaboratorSelects();
+      renderAll();
+      showToast(`${name} retiré de la liste.`);
+    };
+
+    function renderAll() {
+      renderDashboard();
+      renderEntriesTable();
+      renderSettings();
+    }
+
+    /*************************************************************************
+     * 7. GESTION DES ÉVÉNEMENTS
+     *************************************************************************/
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      ['dashboard', 'entries', 'settings'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+      if (tabName === 'dashboard') renderDashboard();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('btn-quick-add').addEventListener('click', () => {
+      resetEntryForm();
+      switchTab('entries');
+    });
+
+    document.getElementById('global-scope-select').addEventListener('change', (e) => {
+      currentScope = e.target.value;
+      refreshCollaboratorSelects();
+      renderAll();
+    });
+
+    ['f-start', 'f-end', 'f-terrain', 'f-bureau', 'f-depl'].forEach(id => {
+      document.getElementById(id).addEventListener('change', updateFormLiveCalculations);
+    });
+
+    document.getElementById('btn-cancel-edit').addEventListener('click', resetEntryForm);
+
+    document.getElementById('entry-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('entry-id').value;
+      const start = document.getElementById('f-start').value;
+      const end = document.getElementById('f-end').value;
+      if (HHmmToMinutes(end) < HHmmToMinutes(start)) {
+        showToast("L'heure de fin doit être supérieure à l'heure de début.", 'error');
+        return;
+      }
+
+      const payload = {
+        id: id || `entry-${Date.now()}`,
+        collaborator: document.getElementById('f-collab').value,
+        date: document.getElementById('f-date').value,
+        dossier: document.getElementById('f-dossier').value.trim(),
+        client: document.getElementById('f-client').value.trim(),
+        affair: document.getElementById('f-affair').value,
+        status: document.getElementById('f-status').value,
+        start,
+        end,
+        terrain: document.getElementById('f-terrain').value,
+        bureau: document.getElementById('f-bureau').value,
+        depl: document.getElementById('f-depl').value,
+        obs: document.getElementById('f-obs').value.trim()
+      };
+
+      if (id) {
+        const idx = state.entries.findIndex(item => item.id === id);
+        if (idx !== -1) state.entries[idx] = payload;
+        showToast('Intervention mise à jour.');
+      } else {
+        state.entries.push(payload);
+        showToast('Nouvelle intervention ajoutée.');
+      }
+
+      saveState();
+      resetEntryForm();
+      renderAll();
+    });
+
+    document.getElementById('collab-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('new-collab-name');
+      const name = input.value.trim();
+      if (!name) return;
+      if (state.collaborators.includes(name)) {
+        showToast('Ce collaborateur existe déjà.', 'error');
+        return;
+      }
+      state.collaborators.push(name);
+      input.value = '';
+      saveState();
+      refreshCollaboratorSelects();
+      renderAll();
+      showToast(`${name} ajouté à l'équipe.`);
+    });
+
+    // Export JSON
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `suivi-topographie-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Export JSON généré.');
+    });
+
+    // Import JSON
+    document.getElementById('input-import-json').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed.collaborators) || !Array.isArray(parsed.entries)) {
+            throw new Error('Format invalide');
+          }
+          state = parsed;
+          saveState();
+          refreshCollaboratorSelects();
+          renderAll();
+          showToast('Données JSON importées avec succès.');
+        } catch (err) {
+          showToast('Fichier JSON invalide.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Export CSV (compatible Excel / Google Sheets)
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      const headers = ['Date', 'Collaborateur', 'N° Dossier', 'Client / Commune', 'Affaires', 'Statut', 'Heure début', 'Heure fin', 'Durée plage (HH:mm)', 'Temps terrain (HH:mm)', 'Temps bureau / DAO (HH:mm)', 'Déplacement véhicule (HH:mm)', 'Temps total (HH:mm)', 'Observations'];
+      const rows = state.entries.map(e => [
+        e.date,
+        e.collaborator,
+        e.dossier,
+        e.client || '',
+        e.affair,
+        e.status,
+        e.start,
+        e.end,
+        minutesToHHmm(entryPlageMinutes(e)),
+        e.terrain,
+        e.bureau,
+        e.depl,
+        minutesToHHmm(entryTotalMinutes(e)),
+        (e.obs || '').replace(/"/g, '""')
+      ].map(v => `"${v}"`).join(';'));
+      const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `suivi-topographie-${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Export CSV généré.');
+    });
+
+    // Réinitialiser les données de démo
+    document.getElementById('btn-reset-demo').addEventListener('click', async () => {
+      const ok = await askConfirm('Réinitialiser les exemples ?', 'Toutes les données actuelles seront remplacées par les 6 interventions de démonstration.');
+      if (!ok) return;
+      state = structuredClone(DEFAULT_STATE);
+      currentScope = 'SERVICE';
+      saveState();
+      refreshCollaboratorSelects();
+      resetEntryForm();
+      renderAll();
+      showToast('Données de démonstration restaurées.');
+    });
+
+    /*************************************************************************
+     * 8. DÉMARRAGE
+     *************************************************************************/
+    populateStaticSelects();
+    refreshCollaboratorSelects();
+    updateFormLiveCalculations();
+    renderAll();
+  </script>
+</body>
+</html>
