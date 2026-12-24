@@ -21,36 +21,6 @@
       "observations": "kerguillo Guilers"
     },
     {
-      "id": 3,
-      "date": "2026-12-22",
-      "dossier": "DOS-2026-043",
-      "client": "Lotissement Kerjean",
-      "collaborateur": "Ronan",
-      "affaire": "Implantation",
-      "statut": "Terminé",
-      "debut": "07:30",
-      "fin": "12:30",
-      "terrain": 240,
-      "bureau": 60,
-      "deplacement": 45,
-      "observations": "Implantation des axes et lots 1 à 8"
-    },
-    {
-      "id": 5,
-      "date": "2026-12-23",
-      "dossier": "DOS-2026-045",
-      "client": "Service interne",
-      "collaborateur": "Bruno",
-      "affaire": "Entretien matériel",
-      "statut": "Terminé",
-      "debut": "08:30",
-      "fin": "10:15",
-      "terrain": 0,
-      "bureau": 105,
-      "deplacement": 0,
-      "observations": "Vérification station totale et mise à jour GNSS"
-    },
-    {
       "id": 6,
       "date": "2026-12-23",
       "dossier": "DOS-2026-046",
