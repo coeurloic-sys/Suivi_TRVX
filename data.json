@@ -4,5 +4,21 @@
     "Bruno",
     "Ronan"
   ],
-  "interventions": []
+  "interventions": [
+    {
+      "id": 1798114519338,
+      "date": "2026-12-24",
+      "collaborateur": "Loïc",
+      "dossier": "Essais",
+      "client": "Edp",
+      "affaire": "Administratif",
+      "statut": "Terminé",
+      "debut": "08:00",
+      "fin": "15:15",
+      "terrain": 0,
+      "bureau": 435,
+      "deplacement": 0,
+      "observations": ""
+    }
+  ]
 }
