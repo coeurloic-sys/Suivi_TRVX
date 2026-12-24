@@ -21,21 +21,6 @@
       "observations": "kerguillo Guilers"
     },
     {
-      "id": 2,
-      "date": "2026-12-21",
-      "dossier": "DOS-2026-042",
-      "client": "Service interne",
-      "collaborateur": "Bruno",
-      "affaire": "DT/DICT",
-      "statut": "En cours",
-      "debut": "09:00",
-      "fin": "11:00",
-      "terrain": 0,
-      "bureau": 120,
-      "deplacement": 0,
-      "observations": "Consultation réseaux projet ZAC"
-    },
-    {
       "id": 3,
       "date": "2026-12-22",
       "dossier": "DOS-2026-043",
@@ -49,21 +34,6 @@
       "bureau": 60,
       "deplacement": 45,
       "observations": "Implantation des axes et lots 1 à 8"
-    },
-    {
-      "id": 4,
-      "date": "2026-12-22",
-      "dossier": "DOS-2026-044",
-      "client": "Mairie de Guipavas",
-      "collaborateur": "Loïc",
-      "affaire": "Levé altimétrique",
-      "statut": "En cours",
-      "debut": "13:30",
-      "fin": "17:30",
-      "terrain": 180,
-      "bureau": 90,
-      "deplacement": 30,
-      "observations": "Rattachement NGF et profils en travers"
     },
     {
       "id": 5,
