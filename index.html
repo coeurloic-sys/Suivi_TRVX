@@ -13,8 +13,8 @@
   <header class="bg-slate-900 text-white shadow">
     <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-xl font-bold tracking-tight">Suivi de travaux — Topographie <span class="text-xs font-normal text-blue-300">v2.2</span></h1>
-        <p class="text-xs text-slate-300">Dépôt connecté : <strong>coeurloic-sys/Suivi_TRVX</strong> • Durées au format HH:mm • Trajet fixe : 01:00</p>
+        <h1 class="text-xl font-bold tracking-tight">Suivi de travaux — Topographie <span class="text-xs font-normal text-blue-300">v2.3</span></h1>
+        <p class="text-xs text-slate-300">Dépôt connecté : <strong>coeurloic-sys/Suivi_TRVX</strong> • Durées au format HH:mm • Répartition auto (1h trajet / reste terrain)</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <select id="filterCollab" class="bg-slate-800 border border-slate-600 text-white text-sm rounded px-3 py-1.5">
@@ -108,14 +108,14 @@
         <div class="md:col-span-4 flex flex-wrap items-center justify-between gap-2 bg-slate-50 border rounded px-3 py-2 text-xs">
           <div>
             Plage : <strong id="plagePreview">04:00</strong>
-            • Trajet fixe : <strong>01:00</strong>
-            • Terrain auto : <strong id="terrainAutoPreview">03:00</strong>
-            • Bureau : <strong id="bureauPreview">00:00</strong>
+            • Trajet (auto) : <strong id="trajetPreview">01:00</strong>
+            • Terrain (auto) : <strong id="terrainAutoPreview">03:00</strong>
+            • Bureau (manuel) : <strong id="bureauPreview">00:00</strong>
             • Somme : <strong id="sommePreview">04:00</strong>
           </div>
           <div class="flex items-center gap-3">
             <span id="coherenceBadge" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">Cohérent</span>
-            <button type="button" onclick="recalcFromPlage(true)" class="underline text-blue-600 font-medium">Répartir (1h trajet / reste terrain)</button>
+            <button type="button" onclick="recalcFromPlage(true)" class="underline text-blue-600 font-medium">Recalculer la répartition</button>
           </div>
         </div>
 
@@ -128,7 +128,7 @@
           <input type="time" id="fBureau" value="00:00" class="w-full border rounded px-2 py-1.5 text-sm">
         </div>
         <div>
-          <label class="block text-xs font-semibold mb-1">Déplacement véhicule (HH:mm — fixe)</label>
+          <label class="block text-xs font-semibold mb-1">Déplacement véhicule (HH:mm — auto)</label>
           <input type="time" id="fDeplacement" value="01:00" readonly class="w-full border rounded px-2 py-1.5 text-sm bg-slate-100 text-slate-700 cursor-not-allowed">
         </div>
         <div>
@@ -234,56 +234,64 @@ function getPlageMinutes() {
  * - Bureau / DAO = saisi manuellement par le collaborateur.
  * - Terrain = plage - trajet(01:00) - bureau (si >= 0).
  */
+function computeAutoSplit(plage, bureau) {
+  if (plage <= 0) return { trajet: 0, terrain: 0, overflow: 0 };
+  const dispo = plage - bureau;
+  if (dispo < 0) {
+    return { trajet: 0, terrain: 0, overflow: Math.abs(dispo) };
+  }
+  const trajet = Math.min(TRAJET_FIXE_MIN, dispo);
+  const terrain = Math.max(0, dispo - trajet);
+  return { trajet, terrain, overflow: 0 };
+}
+
 function recalcFromPlage(clearErrors = false) {
   const plage = getPlageMinutes();
-  const v = TRAJET_FIXE_MIN;
   const b = Math.max(0, hhmmToMin(document.getElementById('fBureau').value));
 
-  document.getElementById('fDeplacement').value = toHHMM(v);
+  const plageEl = document.getElementById('plagePreview');
+  const trajetEl = document.getElementById('trajetPreview');
+  const terrainEl = document.getElementById('terrainAutoPreview');
+  const bureauEl = document.getElementById('bureauPreview');
+  const sommeEl = document.getElementById('sommePreview');
+  const badge = document.getElementById('coherenceBadge');
+
+  bureauEl.textContent = toHHMM(b);
 
   if (plage <= 0) {
+    document.getElementById('fDeplacement').value = '00:00';
     document.getElementById('fTerrain').value = '00:00';
-    document.getElementById('plagePreview').textContent = 'Invalide';
-    document.getElementById('terrainAutoPreview').textContent = '00:00';
-    document.getElementById('bureauPreview').textContent = toHHMM(b);
-    document.getElementById('sommePreview').textContent = toHHMM(b + v);
-    const badge = document.getElementById('coherenceBadge');
+    plageEl.textContent = 'Invalide';
+    trajetEl.textContent = '00:00';
+    terrainEl.textContent = '00:00';
+    sommeEl.textContent = toHHMM(b);
     badge.className = 'px-2 py-0.5 rounded bg-red-100 text-red-800 font-medium';
     badge.textContent = 'Fin ≤ Début';
     if (clearErrors) showFormError('');
     return { valid: false, error: "L'heure de fin doit être strictement supérieure à l'heure de début." };
   }
 
-  const terrainCalc = plage - v - b;
-  document.getElementById('fTerrain').value = toHHMM(Math.max(0, terrainCalc));
+  const { trajet, terrain, overflow } = computeAutoSplit(plage, b);
+  document.getElementById('fDeplacement').value = toHHMM(trajet);
+  document.getElementById('fTerrain').value = toHHMM(terrain);
 
-  document.getElementById('plagePreview').textContent = toHHMM(plage);
-  document.getElementById('terrainAutoPreview').textContent = toHHMM(Math.max(0, terrainCalc));
-  document.getElementById('bureauPreview').textContent = toHHMM(b);
-  document.getElementById('sommePreview').textContent = toHHMM(v + b + Math.max(0, terrainCalc));
+  plageEl.textContent = toHHMM(plage);
+  trajetEl.textContent = toHHMM(trajet);
+  terrainEl.textContent = toHHMM(terrain);
+  sommeEl.textContent = toHHMM(b + trajet + terrain);
 
-  const badge = document.getElementById('coherenceBadge');
-
-  if (plage < v) {
+  if (overflow > 0) {
     badge.className = 'px-2 py-0.5 rounded bg-red-100 text-red-800 font-medium';
-    badge.textContent = 'Plage < 01:00';
-    if (clearErrors) showFormError('');
-    return { valid: false, error: "La plage horaire est inférieure à 01:00 de trajet obligatoire." };
-  }
-
-  if (terrainCalc < 0) {
-    const dep = Math.abs(terrainCalc);
-    badge.className = 'px-2 py-0.5 rounded bg-red-100 text-red-800 font-medium';
-    badge.textContent = `Dépassement (${toHHMM(dep)})`;
+    badge.textContent = `Dépassement (${toHHMM(overflow)})`;
     if (clearErrors) showFormError('');
     return {
       valid: false,
-      error: `Le temps bureau (${toHHMM(b)}) + le trajet obligatoire (01:00) dépassent la plage (${toHHMM(plage)}) de ${toHHMM(dep)}. Réduisez le temps bureau ou élargissez la plage.`
+      error: `Le temps bureau (${toHHMM(b)}) dépasse la plage horaire (${toHHMM(plage)}) de ${toHHMM(overflow)}. Réduisez le temps bureau ou élargissez la plage.`
     };
   }
 
   badge.className = 'px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium';
-  badge.textContent = 'Cohérent';
+  badge.textContent = trajet < TRAJET_FIXE_MIN ? 'Réparti (trajet adapté)' : 'Cohérent';
   showFormError('');
   return { valid: true, error: '' };
 }
@@ -504,8 +512,7 @@ function initForms() {
 
     const plage = getPlageMinutes();
     const bureauMin = Math.max(0, hhmmToMin(document.getElementById('fBureau').value));
-    const trajetMin = TRAJET_FIXE_MIN;
-    const terrainMin = plage - trajetMin - bureauMin;
+    const { trajet: trajetMin, terrain: terrainMin } = computeAutoSplit(plage, bureauMin);
 
     const itemData = {
       id: editingId !== null ? editingId : Date.now(),
