@@ -19,21 +19,6 @@
       "bureau": 0,
       "deplacement": 0,
       "observations": "kerguillo Guilers"
-    },
-    {
-      "id": 6,
-      "date": "2026-12-23",
-      "dossier": "DOS-2026-046",
-      "client": "Service interne",
-      "collaborateur": "Ronan",
-      "affaire": "Administratif",
-      "statut": "À faire",
-      "debut": "14:00",
-      "fin": "16:00",
-      "terrain": 0,
-      "bureau": 120,
-      "deplacement": 0,
-      "observations": "Classement dossiers et préparation planning"
     }
   ]
 }
