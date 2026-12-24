@@ -60,7 +60,11 @@
     </section>
 
     <section id="view-saisie" class="hidden space-y-6">
-      <form id="formSaisie" class="bg-white rounded-lg shadow p-5 grid grid-cols-1 md:grid-cols-4 gap-4">
+      <form id="formSaisie" class="bg-white rounded-lg shadow p-5 grid grid-cols-1 md:grid-cols-4 gap-4 border-2 border-transparent transition-colors">
+        <div id="editBanner" class="hidden md:col-span-4 bg-blue-50 border border-blue-200 text-blue-800 text-xs px-3 py-2 rounded flex items-center justify-between">
+          <span>✏️ Mode modification : vous modifiez une affaire déjà enregistrée.</span>
+          <button type="button" onclick="cancelEdit()" class="underline font-semibold">Annuler la modification</button>
+        </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Date</label>
           <input type="date" id="fDate" required class="w-full border rounded px-2 py-1.5 text-sm">
@@ -125,7 +129,8 @@
           <input type="text" id="fObs" class="w-full border rounded px-2 py-1.5 text-sm">
         </div>
         <div class="md:col-span-4 flex justify-end gap-2">
-          <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2 rounded">Enregistrer & Synchroniser sur GitHub</button>
+          <button type="button" id="btnCancelEdit" onclick="cancelEdit()" class="hidden px-4 py-2 text-sm border border-slate-300 rounded hover:bg-slate-100">Annuler</button>
+          <button type="submit" id="btnSubmitForm" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2 rounded">Enregistrer & Synchroniser sur GitHub</button>
         </div>
       </form>
 
@@ -169,6 +174,7 @@ const AFFAIRES_GEN = ["Entretien matériel", "Administratif", "DT/DICT"];
 let state = { collaborateurs: ["Loïc", "Sophie", "Marc"], interventions: [] };
 let fileSha = null;
 let chartInstance = null;
+let editingId = null;
 
 function getConfig() {
   return {
@@ -373,7 +379,12 @@ function exportToExcel() {
 }
 
 function resetFormDefaults() {
+  editingId = null;
   document.getElementById('formSaisie').reset();
+  document.getElementById('formSaisie').classList.remove('border-blue-400');
+  document.getElementById('editBanner').classList.add('hidden');
+  document.getElementById('btnCancelEdit').classList.add('hidden');
+  document.getElementById('btnSubmitForm').textContent = 'Enregistrer & Synchroniser sur GitHub';
   document.getElementById('fDate').valueAsDate = new Date();
   document.getElementById('fDebut').value = '08:00';
   document.getElementById('fFin').value = '12:00';
@@ -381,6 +392,38 @@ function resetFormDefaults() {
   document.getElementById('fBureau').value = '00:00';
   document.getElementById('fDeplacement').value = '00:00';
   updateTimeConsistency();
+}
+
+function editRow(id) {
+  const row = state.interventions.find(r => r.id === id);
+  if (!row) return;
+  editingId = id;
+  switchTab('saisie');
+
+  document.getElementById('fDate').value = row.date || '';
+  document.getElementById('fCollab').value = row.collaborateur || '';
+  document.getElementById('fDossier').value = row.dossier || '';
+  document.getElementById('fClient').value = row.client || '';
+  document.getElementById('fAffaire').value = row.affaire || '';
+  document.getElementById('fStatut').value = row.statut || 'À faire';
+  document.getElementById('fDebut').value = row.debut || '08:00';
+  document.getElementById('fFin').value = row.fin || '12:00';
+  document.getElementById('fTerrain').value = toHHMM(row.terrain || 0);
+  document.getElementById('fBureau').value = toHHMM(row.bureau || 0);
+  document.getElementById('fDeplacement').value = toHHMM(row.deplacement || 0);
+  document.getElementById('fObs').value = row.observations || '';
+
+  document.getElementById('formSaisie').classList.add('border-blue-400');
+  document.getElementById('editBanner').classList.remove('hidden');
+  document.getElementById('btnCancelEdit').classList.remove('hidden');
+  document.getElementById('btnSubmitForm').textContent = 'Mettre à jour & Synchroniser sur GitHub';
+
+  updateTimeConsistency();
+  document.getElementById('formSaisie').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function cancelEdit() {
+  resetFormDefaults();
 }
 
 function initForms() {
@@ -409,8 +452,8 @@ function initForms() {
       showStatus("L'heure de fin doit être supérieure à l'heure de début.", true);
       return;
     }
-    const item = {
-      id: Date.now(),
+    const itemData = {
+      id: editingId !== null ? editingId : Date.now(),
       date: document.getElementById('fDate').value,
       collaborateur: document.getElementById('fCollab').value,
       dossier: document.getElementById('fDossier').value.trim(),
@@ -424,7 +467,14 @@ function initForms() {
       deplacement: hhmmToMin(document.getElementById('fDeplacement').value),
       observations: document.getElementById('fObs').value.trim()
     };
-    state.interventions.unshift(item);
+
+    if (editingId !== null) {
+      const idx = state.interventions.findIndex(r => r.id === editingId);
+      if (idx !== -1) state.interventions[idx] = itemData;
+    } else {
+      state.interventions.unshift(itemData);
+    }
+
     renderAll();
     resetFormDefaults();
     await saveToGitHub();
@@ -522,23 +572,27 @@ function renderAll() {
   let sHtml = `<thead class="bg-slate-100"><tr>
     <th class="p-2">Date</th><th class="p-2">Collab.</th><th class="p-2">Dossier</th>
     <th class="p-2">Affaire</th><th class="p-2">Statut</th><th class="p-2">Plage</th>
-    <th class="p-2 text-right">Total</th><th class="p-2"></th></tr></thead><tbody>`;
+    <th class="p-2 text-right">Total</th><th class="p-2 text-right">Actions</th></tr></thead><tbody>`;
   rows.forEach(r => {
     const plage = hhmmToMin(r.fin) - hhmmToMin(r.debut);
     const tot = r.terrain + r.bureau + r.deplacement;
     const warn = tot > plage ? ' text-amber-600' : '';
-    sHtml += `<tr class="border-b">
+    sHtml += `<tr class="border-b hover:bg-slate-50">
       <td class="p-2">${r.date}</td><td class="p-2">${r.collaborateur}</td>
       <td class="p-2 font-medium">${r.dossier}</td><td class="p-2">${r.affaire}</td>
       <td class="p-2">${r.statut}</td><td class="p-2">${r.debut}–${r.fin}</td>
       <td class="p-2 text-right font-semibold${warn}" title="${tot > plage ? 'Dépasse la plage horaire' : ''}">${toHHMM(tot)}</td>
-      <td class="p-2 text-right"><button onclick="delRow(${r.id})" class="text-red-600 hover:underline">Suppr.</button></td></tr>`;
+      <td class="p-2 text-right space-x-2 whitespace-nowrap">
+        <button onclick="editRow(${r.id})" class="text-blue-600 hover:underline font-medium">Modifier</button>
+        <button onclick="delRow(${r.id})" class="text-red-600 hover:underline">Suppr.</button>
+      </td></tr>`;
   });
   sHtml += `</tbody>`;
   document.getElementById('tableSaisies').innerHTML = sHtml;
 }
 
 async function delRow(id) {
+  if (editingId === id) resetFormDefaults();
   state.interventions = state.interventions.filter(r => r.id !== id);
   renderAll();
   await saveToGitHub();
