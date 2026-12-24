@@ -6,6 +6,8 @@
   <title>Suivi de travaux — Topographie (Suivi_TRVX)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Librairie SheetJS pour l'export Excel (.xlsx) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 
@@ -16,10 +18,11 @@
         <h1 class="text-xl font-bold tracking-tight">Suivi de travaux — Topographie</h1>
         <p class="text-xs text-slate-300">Dépôt connecté : <strong>coeurloic-sys/Suivi_TRVX</strong> • Durées au format HH:mm</p>
       </div>
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="flex flex-wrap items-center gap-2">
         <select id="filterCollab" class="bg-slate-800 border border-slate-600 text-white text-sm rounded px-3 py-1.5">
           <option value="ALL">Vue générale (Service)</option>
         </select>
+        <button onclick="exportToExcel()" class="bg-amber-600 hover:bg-amber-500 text-sm px-3 py-1.5 rounded font-medium">📥 Export Excel</button>
         <button onclick="openSettings()" class="bg-slate-700 hover:bg-slate-600 text-sm px-3 py-1.5 rounded">⚙️ Synchro GitHub</button>
         <button onclick="loadFromGitHub()" class="bg-emerald-600 hover:bg-emerald-500 text-sm px-3 py-1.5 rounded font-medium">↻ Actualiser</button>
       </div>
@@ -120,7 +123,7 @@
           <label class="block text-xs font-semibold mb-1">Observations</label>
           <input type="text" id="fObs" class="w-full border rounded px-2 py-1.5 text-sm">
         </div>
-        <div class="md:col-span-4 flex justify-end">
+        <div class="md:col-span-4 flex justify-end gap-2">
           <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2 rounded">Enregistrer & Synchroniser sur GitHub</button>
         </div>
       </form>
@@ -237,6 +240,99 @@ async function saveToGitHub() {
   } else {
     showStatus('Erreur lors de la sauvegarde GitHub (vérifiez votre Token).', true);
   }
+}
+
+function exportToExcel() {
+  const rows = getFiltered();
+  if (!rows.length) {
+    showStatus('Aucune donnée à exporter pour la sélection actuelle.', true);
+    return;
+  }
+  const wb = XLSX.utils.book_new();
+  const collabLabel = document.getElementById('filterCollab').value === 'ALL'
+    ? 'Service'
+    : document.getElementById('filterCollab').value;
+
+  // Onglet 1 : Saisie des affaires
+  const saisieData = rows.map(r => ({
+    'Date': r.date,
+    'Collaborateur': r.collaborateur,
+    'N° Dossier / Chantier': r.dossier,
+    'Client / Commune': r.client || '',
+    'Affaires': r.affaire,
+    'Statut': r.statut,
+    'Heure début': r.debut,
+    'Heure fin': r.fin,
+    'Temps terrain (HH:mm)': toHHMM(r.terrain),
+    'Temps bureau / DAO (HH:mm)': toHHMM(r.bureau),
+    'Déplacement véhicule (HH:mm)': toHHMM(r.deplacement),
+    'Temps total (HH:mm)': toHHMM(r.terrain + r.bureau + r.deplacement),
+    'Observations': r.observations || ''
+  }));
+  const wsSaisie = XLSX.utils.json_to_sheet(saisieData);
+  XLSX.utils.book_append_sheet(wb, wsSaisie, 'Saisie des affaires');
+
+  // Helper synthèse par groupe d'affaires
+  function buildSummaryRows(categories) {
+    const out = [];
+    let sNb = 0, sT = 0, sB = 0, sD = 0;
+    categories.forEach(cat => {
+      const sub = rows.filter(r => r.affaire === cat);
+      const nb = sub.length;
+      const t = sub.reduce((a, r) => a + r.terrain, 0);
+      const b = sub.reduce((a, r) => a + r.bureau, 0);
+      const d = sub.reduce((a, r) => a + r.deplacement, 0);
+      sNb += nb; sT += t; sB += b; sD += d;
+      out.push({
+        'Affaire': cat,
+        'Nb interventions': nb,
+        'Temps terrain (HH:mm)': toHHMM(t),
+        'Temps bureau / DAO (HH:mm)': toHHMM(b),
+        'Déplacement véhicule (HH:mm)': toHHMM(d),
+        'Temps total (HH:mm)': toHHMM(t + b + d)
+      });
+    });
+    out.push({
+      'Affaire': 'SOUS-TOTAL',
+      'Nb interventions': sNb,
+      'Temps terrain (HH:mm)': toHHMM(sT),
+      'Temps bureau / DAO (HH:mm)': toHHMM(sB),
+      'Déplacement véhicule (HH:mm)': toHHMM(sD),
+      'Temps total (HH:mm)': toHHMM(sT + sB + sD)
+    });
+    return out;
+  }
+
+  // Onglet 2 : Synthèse Levés topographiques
+  const wsTopo = XLSX.utils.json_to_sheet(buildSummaryRows(AFFAIRES_TOPO));
+  XLSX.utils.book_append_sheet(wb, wsTopo, 'Levés topographiques');
+
+  // Onglet 3 : Synthèse Affaires générales
+  const wsGen = XLSX.utils.json_to_sheet(buildSummaryRows(AFFAIRES_GEN));
+  XLSX.utils.book_append_sheet(wb, wsGen, 'Affaires générales');
+
+  // Onglet 4 : Synthèse par Numéro de dossier
+  const dossiers = [...new Set(rows.map(r => r.dossier))];
+  const dosData = dossiers.map(dos => {
+    const sub = rows.filter(r => r.dossier === dos);
+    const t = sub.reduce((a, r) => a + r.terrain, 0);
+    const b = sub.reduce((a, r) => a + r.bureau, 0);
+    const d = sub.reduce((a, r) => a + r.deplacement, 0);
+    return {
+      'N° Dossier / Chantier': dos,
+      'Nb interventions': sub.length,
+      'Temps terrain (HH:mm)': toHHMM(t),
+      'Temps bureau / DAO (HH:mm)': toHHMM(b),
+      'Déplacement véhicule (HH:mm)': toHHMM(d),
+      'Temps total (HH:mm)': toHHMM(t + b + d)
+    };
+  });
+  const wsDos = XLSX.utils.json_to_sheet(dosData);
+  XLSX.utils.book_append_sheet(wb, wsDos, 'Par Dossier');
+
+  const today = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `Suivi_TRVX_${collabLabel}_${today}.xlsx`);
+  showStatus('Export Excel (.xlsx) généré avec succès !');
 }
 
 function initForms() {
