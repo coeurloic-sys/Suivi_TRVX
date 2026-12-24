@@ -13,8 +13,8 @@
   <header class="bg-slate-900 text-white shadow">
     <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-xl font-bold tracking-tight">Suivi de travaux — Topographie</h1>
-        <p class="text-xs text-slate-300">Dépôt connecté : <strong>coeurloic-sys/Suivi_TRVX</strong> • Durées au format HH:mm</p>
+        <h1 class="text-xl font-bold tracking-tight">Suivi de travaux — Topographie <span class="text-xs font-normal text-blue-300">v2.2</span></h1>
+        <p class="text-xs text-slate-300">Dépôt connecté : <strong>coeurloic-sys/Suivi_TRVX</strong> • Durées au format HH:mm • Trajet fixe : 01:00</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <select id="filterCollab" class="bg-slate-800 border border-slate-600 text-white text-sm rounded px-3 py-1.5">
@@ -60,11 +60,15 @@
     </section>
 
     <section id="view-saisie" class="hidden space-y-6">
-      <form id="formSaisie" class="bg-white rounded-lg shadow p-5 grid grid-cols-1 md:grid-cols-4 gap-4 border-2 border-transparent transition-colors">
+      <form id="formSaisie" novalidate class="bg-white rounded-lg shadow p-5 grid grid-cols-1 md:grid-cols-4 gap-4 border-2 border-transparent transition-colors">
         <div id="editBanner" class="hidden md:col-span-4 bg-blue-50 border border-blue-200 text-blue-800 text-xs px-3 py-2 rounded flex items-center justify-between">
           <span>✏️ Mode modification : vous modifiez une affaire déjà enregistrée.</span>
           <button type="button" onclick="cancelEdit()" class="underline font-semibold">Annuler la modification</button>
         </div>
+
+        <!-- Bloc message d'erreur bloquant -->
+        <div id="formErrorBox" class="hidden md:col-span-4 bg-red-50 border border-red-300 text-red-800 text-sm px-4 py-3 rounded font-medium" role="alert"></div>
+
         <div>
           <label class="block text-xs font-semibold mb-1">Date</label>
           <input type="date" id="fDate" required class="w-full border rounded px-2 py-1.5 text-sm">
@@ -103,26 +107,29 @@
         <!-- Bandeau de cohérence horaire -->
         <div class="md:col-span-4 flex flex-wrap items-center justify-between gap-2 bg-slate-50 border rounded px-3 py-2 text-xs">
           <div>
-            Plage sélectionnée : <strong id="plagePreview">04:00</strong>
-            • Somme temps : <strong id="sommePreview">00:00</strong>
+            Plage : <strong id="plagePreview">04:00</strong>
+            • Trajet fixe : <strong>01:00</strong>
+            • Terrain auto : <strong id="terrainAutoPreview">03:00</strong>
+            • Bureau : <strong id="bureauPreview">00:00</strong>
+            • Somme : <strong id="sommePreview">04:00</strong>
           </div>
           <div class="flex items-center gap-3">
-            <span id="coherenceBadge" class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-medium">Temps à renseigner</span>
-            <button type="button" onclick="fillTerrainFromPlage()" class="underline text-blue-600 font-medium">Copier plage → Terrain</button>
+            <span id="coherenceBadge" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">Cohérent</span>
+            <button type="button" onclick="recalcFromPlage(true)" class="underline text-blue-600 font-medium">Répartir (1h trajet / reste terrain)</button>
           </div>
         </div>
 
         <div>
-          <label class="block text-xs font-semibold mb-1">Temps terrain (HH:mm)</label>
-          <input type="time" id="fTerrain" value="00:00" class="w-full border rounded px-2 py-1.5 text-sm">
+          <label class="block text-xs font-semibold mb-1">Temps terrain (HH:mm — auto)</label>
+          <input type="time" id="fTerrain" value="03:00" readonly class="w-full border rounded px-2 py-1.5 text-sm bg-slate-100 text-slate-700 cursor-not-allowed">
         </div>
         <div>
-          <label class="block text-xs font-semibold mb-1">Temps bureau / DAO (HH:mm)</label>
+          <label class="block text-xs font-semibold mb-1">Temps bureau / DAO (HH:mm — manuel)</label>
           <input type="time" id="fBureau" value="00:00" class="w-full border rounded px-2 py-1.5 text-sm">
         </div>
         <div>
-          <label class="block text-xs font-semibold mb-1">Déplacement véhicule (HH:mm)</label>
-          <input type="time" id="fDeplacement" value="00:00" class="w-full border rounded px-2 py-1.5 text-sm">
+          <label class="block text-xs font-semibold mb-1">Déplacement véhicule (HH:mm — fixe)</label>
+          <input type="time" id="fDeplacement" value="01:00" readonly class="w-full border rounded px-2 py-1.5 text-sm bg-slate-100 text-slate-700 cursor-not-allowed">
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Observations</label>
@@ -170,6 +177,7 @@ const AFFAIRES_TOPO = [
   "Enquête terrain", "Bathymétrie", "Formation", "Autre"
 ];
 const AFFAIRES_GEN = ["Entretien matériel", "Administratif", "DT/DICT"];
+const TRAJET_FIXE_MIN = 60; // 01:00 obligatoire
 
 let state = { collaborateurs: ["Loïc", "Sophie", "Marc"], interventions: [] };
 let fileSha = null;
@@ -192,9 +200,22 @@ function showStatus(msg, isError = false) {
   setTimeout(() => el.classList.add('hidden'), 5000);
 }
 
+function showFormError(msg) {
+  const box = document.getElementById('formErrorBox');
+  if (!msg) {
+    box.textContent = '';
+    box.classList.add('hidden');
+    return;
+  }
+  box.textContent = '❌ Erreur de cohérence : ' + msg;
+  box.classList.remove('hidden');
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 function toHHMM(mins) {
-  const h = Math.floor(mins / 60);
-  const m = Math.round(mins % 60);
+  const safe = Math.max(0, Math.round(mins));
+  const h = Math.floor(safe / 60);
+  const m = safe % 60;
   return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
 }
 function hhmmToMin(str) {
@@ -207,48 +228,76 @@ function getPlageMinutes() {
   return hhmmToMin(document.getElementById('fFin').value) - hhmmToMin(document.getElementById('fDebut').value);
 }
 
-function updateTimeConsistency() {
+/**
+ * Règle métier :
+ * - Trajet véhicule = 01:00 (60 min) fixe.
+ * - Bureau / DAO = saisi manuellement par le collaborateur.
+ * - Terrain = plage - trajet(01:00) - bureau (si >= 0).
+ */
+function recalcFromPlage(clearErrors = false) {
   const plage = getPlageMinutes();
-  const t = hhmmToMin(document.getElementById('fTerrain').value);
-  const b = hhmmToMin(document.getElementById('fBureau').value);
-  const v = hhmmToMin(document.getElementById('fDeplacement').value);
-  const somme = t + b + v;
+  const v = TRAJET_FIXE_MIN;
+  const b = Math.max(0, hhmmToMin(document.getElementById('fBureau').value));
 
-  const plageEl = document.getElementById('plagePreview');
-  const sommeEl = document.getElementById('sommePreview');
-  const badge = document.getElementById('coherenceBadge');
-
-  sommeEl.textContent = toHHMM(somme);
+  document.getElementById('fDeplacement').value = toHHMM(v);
 
   if (plage <= 0) {
-    plageEl.textContent = 'Invalide';
+    document.getElementById('fTerrain').value = '00:00';
+    document.getElementById('plagePreview').textContent = 'Invalide';
+    document.getElementById('terrainAutoPreview').textContent = '00:00';
+    document.getElementById('bureauPreview').textContent = toHHMM(b);
+    document.getElementById('sommePreview').textContent = toHHMM(b + v);
+    const badge = document.getElementById('coherenceBadge');
     badge.className = 'px-2 py-0.5 rounded bg-red-100 text-red-800 font-medium';
     badge.textContent = 'Fin ≤ Début';
-    return false;
+    if (clearErrors) showFormError('');
+    return { valid: false, error: "L'heure de fin doit être strictement supérieure à l'heure de début." };
   }
 
-  plageEl.textContent = toHHMM(plage);
+  const terrainCalc = plage - v - b;
+  document.getElementById('fTerrain').value = toHHMM(Math.max(0, terrainCalc));
 
-  if (somme > plage) {
-    badge.className = 'px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-medium';
-    badge.textContent = `Dépassement (+${toHHMM(somme - plage)})`;
-  } else if (somme === 0) {
-    badge.className = 'px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-medium';
-    badge.textContent = 'Temps à renseigner';
-  } else {
-    badge.className = 'px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium';
-    badge.textContent = 'Cohérent';
+  document.getElementById('plagePreview').textContent = toHHMM(plage);
+  document.getElementById('terrainAutoPreview').textContent = toHHMM(Math.max(0, terrainCalc));
+  document.getElementById('bureauPreview').textContent = toHHMM(b);
+  document.getElementById('sommePreview').textContent = toHHMM(v + b + Math.max(0, terrainCalc));
+
+  const badge = document.getElementById('coherenceBadge');
+
+  if (plage < v) {
+    badge.className = 'px-2 py-0.5 rounded bg-red-100 text-red-800 font-medium';
+    badge.textContent = 'Plage < 01:00';
+    if (clearErrors) showFormError('');
+    return { valid: false, error: "La plage horaire est inférieure à 01:00 de trajet obligatoire." };
   }
-  return true;
+
+  if (terrainCalc < 0) {
+    const dep = Math.abs(terrainCalc);
+    badge.className = 'px-2 py-0.5 rounded bg-red-100 text-red-800 font-medium';
+    badge.textContent = `Dépassement (${toHHMM(dep)})`;
+    if (clearErrors) showFormError('');
+    return {
+      valid: false,
+      error: `Le temps bureau (${toHHMM(b)}) + le trajet obligatoire (01:00) dépassent la plage (${toHHMM(plage)}) de ${toHHMM(dep)}. Réduisez le temps bureau ou élargissez la plage.`
+    };
+  }
+
+  badge.className = 'px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium';
+  badge.textContent = 'Cohérent';
+  showFormError('');
+  return { valid: true, error: '' };
 }
 
-function fillTerrainFromPlage() {
-  const plage = getPlageMinutes();
-  if (plage <= 0) return;
-  const b = hhmmToMin(document.getElementById('fBureau').value);
-  const v = hhmmToMin(document.getElementById('fDeplacement').value);
-  document.getElementById('fTerrain').value = toHHMM(Math.max(0, plage - b - v));
-  updateTimeConsistency();
+function validateFormBeforeSave() {
+  const dossier = document.getElementById('fDossier').value.trim();
+  const dateVal = document.getElementById('fDate').value;
+  if (!dateVal) {
+    return { valid: false, error: "Veuillez renseigner une date." };
+  }
+  if (!dossier) {
+    return { valid: false, error: "Veuillez renseigner le N° de dossier / chantier." };
+  }
+  return recalcFromPlage(false);
 }
 
 async function loadFromGitHub() {
@@ -388,10 +437,9 @@ function resetFormDefaults() {
   document.getElementById('fDate').valueAsDate = new Date();
   document.getElementById('fDebut').value = '08:00';
   document.getElementById('fFin').value = '12:00';
-  document.getElementById('fTerrain').value = '00:00';
   document.getElementById('fBureau').value = '00:00';
-  document.getElementById('fDeplacement').value = '00:00';
-  updateTimeConsistency();
+  document.getElementById('fDeplacement').value = '01:00';
+  recalcFromPlage(true);
 }
 
 function editRow(id) {
@@ -408,9 +456,8 @@ function editRow(id) {
   document.getElementById('fStatut').value = row.statut || 'À faire';
   document.getElementById('fDebut').value = row.debut || '08:00';
   document.getElementById('fFin').value = row.fin || '12:00';
-  document.getElementById('fTerrain').value = toHHMM(row.terrain || 0);
   document.getElementById('fBureau').value = toHHMM(row.bureau || 0);
-  document.getElementById('fDeplacement').value = toHHMM(row.deplacement || 0);
+  document.getElementById('fDeplacement').value = '01:00';
   document.getElementById('fObs').value = row.observations || '';
 
   document.getElementById('formSaisie').classList.add('border-blue-400');
@@ -418,7 +465,7 @@ function editRow(id) {
   document.getElementById('btnCancelEdit').classList.remove('hidden');
   document.getElementById('btnSubmitForm').textContent = 'Mettre à jour & Synchroniser sur GitHub';
 
-  updateTimeConsistency();
+  recalcFromPlage(true);
   document.getElementById('formSaisie').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -440,18 +487,26 @@ function initForms() {
   resetFormDefaults();
   populateCollabSelects();
 
-  ['fDebut', 'fFin', 'fTerrain', 'fBureau', 'fDeplacement'].forEach(id => {
-    document.getElementById(id).addEventListener('change', updateTimeConsistency);
-    document.getElementById(id).addEventListener('input', updateTimeConsistency);
+  ['fDebut', 'fFin', 'fBureau'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => recalcFromPlage(true));
+    document.getElementById(id).addEventListener('input', () => recalcFromPlage(true));
   });
 
   document.getElementById('filterCollab').addEventListener('change', renderAll);
   document.getElementById('formSaisie').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!updateTimeConsistency()) {
-      showStatus("L'heure de fin doit être supérieure à l'heure de début.", true);
+    const check = validateFormBeforeSave();
+    if (!check.valid) {
+      showFormError(check.error);
+      showStatus(check.error, true);
       return;
     }
+
+    const plage = getPlageMinutes();
+    const bureauMin = Math.max(0, hhmmToMin(document.getElementById('fBureau').value));
+    const trajetMin = TRAJET_FIXE_MIN;
+    const terrainMin = plage - trajetMin - bureauMin;
+
     const itemData = {
       id: editingId !== null ? editingId : Date.now(),
       date: document.getElementById('fDate').value,
@@ -462,9 +517,9 @@ function initForms() {
       statut: document.getElementById('fStatut').value,
       debut: document.getElementById('fDebut').value,
       fin: document.getElementById('fFin').value,
-      terrain: hhmmToMin(document.getElementById('fTerrain').value),
-      bureau: hhmmToMin(document.getElementById('fBureau').value),
-      deplacement: hhmmToMin(document.getElementById('fDeplacement').value),
+      terrain: terrainMin,
+      bureau: bureauMin,
+      deplacement: trajetMin,
       observations: document.getElementById('fObs').value.trim()
     };
 
