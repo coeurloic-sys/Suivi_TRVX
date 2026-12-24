@@ -4,36 +4,5 @@
     "Bruno",
     "Ronan"
   ],
-  "interventions": [
-    {
-      "id": 1798101695094,
-      "date": "2026-12-24",
-      "collaborateur": "Loïc",
-      "dossier": "ETINA001P124A",
-      "client": "EDP",
-      "affaire": "Levé topographique",
-      "statut": "À faire",
-      "debut": "08:00",
-      "fin": "11:00",
-      "terrain": 60,
-      "bureau": 120,
-      "deplacement": 0,
-      "observations": "kerguillo Guilers"
-    },
-    {
-      "id": 1798101223464,
-      "date": "2026-12-24",
-      "collaborateur": "Loïc",
-      "dossier": "ETINA001P124A",
-      "client": "EDP",
-      "affaire": "Levé topographique",
-      "statut": "À faire",
-      "debut": "08:00",
-      "fin": "12:00",
-      "terrain": 60,
-      "bureau": 120,
-      "deplacement": 60,
-      "observations": "kerguillo Guilers"
-    }
-  ]
+  "interventions": []
 }
