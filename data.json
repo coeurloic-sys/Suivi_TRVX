@@ -6,6 +6,21 @@
   ],
   "interventions": [
     {
+      "id": 1798114597574,
+      "date": "2026-12-24",
+      "collaborateur": "Loïc",
+      "dossier": "Voiture",
+      "client": "Edp",
+      "affaire": "Entretien matériel",
+      "statut": "Terminé",
+      "debut": "10:30",
+      "fin": "12:00",
+      "terrain": 70,
+      "bureau": 0,
+      "deplacement": 20,
+      "observations": ""
+    },
+    {
       "id": 1798114519338,
       "date": "2026-12-24",
       "collaborateur": "Loïc",
