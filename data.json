@@ -6,6 +6,21 @@
   ],
   "interventions": [
     {
+      "id": 1798452888622,
+      "date": "2026-12-28",
+      "collaborateur": "Bruno",
+      "dossier": "DT",
+      "client": "",
+      "affaire": "DT/DICT",
+      "statut": "À faire",
+      "debut": "08:00",
+      "fin": "10:00",
+      "terrain": 0,
+      "bureau": 120,
+      "deplacement": 0,
+      "observations": ""
+    },
+    {
       "id": 1798114597574,
       "date": "2026-12-24",
       "collaborateur": "Loïc",
